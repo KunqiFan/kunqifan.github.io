@@ -14,7 +14,7 @@ const paths = {
   grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   list:'<path d="M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5" stroke-width="2"/>',
   file:'<path d="M5 3h9l5 5v13H5zM13 3v6h6M9 13h6M9 17h4"/>',
-  pen:'<path d="M17 3a3 3 0 0 1 4 4L8 20l-5 1 1-5zM14 6l4 4"/>',
+  print:'<path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h1"/>',
   save:'<path d="M5 4q0-1 1-1h12q1 0 1 1v17l-7-5-7 5z"/>',
   github:'<path d="M9 22v-3.5c-4 1-4-2-6-2.5m12 6v-3.5c0-1.3-.4-2-1-2.5 3.5-.4 7-1.5 7-7 0-1.5-.5-2.6-1.5-3.6.2-.6.5-1.9-.2-3.4C18 2 16 3 15 3.7a13 13 0 0 0-6 0C8 3 6 2 4.7 2c-.7 1.5-.4 2.8-.2 3.4A5 5 0 0 0 3 9c0 5.5 3.5 6.6 7 7-.6.5-1 1.4-1 2.5"/>'
 };
@@ -27,19 +27,22 @@ function read(key, fallback) {
 function write(key, value) {
   try { localStorage.setItem('kn-'+key,JSON.stringify(value)); } catch { /* in-memory state still works */ }
 }
+const normalize = text => text.normalize('NFKC').toLowerCase().replace(/[·–—_-]/g,' ');
+const sheetCount = rows => rows.reduce((sum,p)=>sum+p.count,0);
 const pages = notebooks.flatMap(book=>{
   book.pages = book.sections.flatMap(section=>section.pages.map(p=>{
-    const readable = !!(p.images?.length || p.text?.length || p.sheets?.length);
-    const index = [book.title,book.sub,section.name,p.title,...p.text||[],...(p.images||[]).map(m=>m.alt)].join(' ').toLowerCase();
-    return {...p,book,section,readable,index};
+    const index=normalize([book.title,book.sub,section.name,p.id,p.title,p.keywords].join(' '));
+    const sheets=Array.from({length:p.count},(_,i)=>({
+      src:'./sheets/'+p.id+'-'+(i+1)+'.webp', alt:p.title+'，第 '+(i+1)+' 页，共 '+p.count+' 页', w:p.w, h:p.h
+    }));
+    return {...p,book,section,sheets,index};
   }));
-  book.latest = book.pages.map(p=>p.date).sort().at(-1);
+  book.latest=book.pages.map(p=>p.date).sort().at(-1);
   return book.pages;
 });
 const saved = new Set(read('saved', []));
 let category='全部', mode=read('mode','grid'), order='default', theme=read('theme','light');
-let shelfFilter='all', noteFilter='all', focusBook='', pickedSection='', currentNote, lightIndex=0, currentView='';
-const available = pages.filter(p=>p.readable);
+let focusBook='', pickedSection='', currentNote, lightIndex=0, currentView='', sortNotes='date';
 function setTheme(){
   document.documentElement.dataset.theme=theme;
   $('#theme').innerHTML=icon(theme==='dark'?'sun':'moon');
@@ -55,7 +58,7 @@ function activeNav(target,title){
 function cover(b){
   return '<span class="cover" style="--cloth:'+b.color+';--ribbon:'+b.ribbon+'"><span class="face"><span class="book-title">'+esc(b.title)+'</span><span class="book-sub">'+esc(b.sub)+'</span>'+art.cover(b.id)+'</span><span class="ribbon"></span></span>';
 }
-const countBook = b=> b.sections.length+' 个分区<i>·</i>'+b.pages.length+' 页';
+const countBook = b=> b.pages.length+' 篇笔记<i>·</i>'+sheetCount(b.pages)+' 页';
 function filters(action,items,selected){
   return '<div class="filter">'+items.map(([val,label])=>'<button data-action="'+action+'" data-value="'+esc(val)+'" aria-pressed="'+(selected===val)+'">'+esc(label)+'</button>').join('')+'</div>';
 }
@@ -67,10 +70,10 @@ function shelf(){
   currentView='home'; activeNav('home','我的笔记本');
   const categories = ['全部','数学','计算机','物理','人文与其他'].filter(c=>c==='全部'||notebooks.some(b=>b.category===c));
   const books = notebooks.filter(b=>category==='全部'||category===b.category);
-  if(order==='pages')books.sort((a,b)=>b.pages.length-a.pages.length);
+  if(order==='pages')books.sort((a,b)=>sheetCount(b.pages)-sheetCount(a.pages));
   if(order==='recent')books.sort((a,b)=>b.latest.localeCompare(a.latest));
   if(order==='name')books.sort((a,b)=>a.title.localeCompare(b.title,'zh-CN'));
-  main.innerHTML='<div class="hero"><div><h1>我的笔记本</h1><div class="stats"><span><b>'+notebooks.length+'</b> 本笔记本</span><span><b>'+notebooks.reduce((t,b)=>t+b.sections.length,0)+'</b> 个分区</span><span><b>'+pages.length+'</b> 个页面</span></div><a class="start-reading" href="#/read">查看有正文的 '+available.length+' 页 '+icon('arrow')+'</a></div>'+art.hero()+'</div>'+
+  main.innerHTML='<div class="hero"><div><h1>我的笔记本</h1><div class="stats"><span><b>'+notebooks.length+'</b> 本笔记本</span><span><b>'+pages.length+'</b> 篇笔记</span><span><b>'+sheetCount(pages)+'</b> 页手稿</span></div><a class="start-reading" href="#/notes">浏览全部笔记 '+icon('arrow')+'</a></div>'+art.hero()+'</div>'+
     '<div class="controls">'+filters('category',categories.map(c=>[c,c]),category)+
     '<div class="options">'+selectBox('order',[['default','默认排序'],['pages','页数最多'],['recent','最近更新'],['name','按名称']],order,'笔记本排序')+
     '<div class="switch">'+['grid','list'].map((m,i)=>'<button aria-pressed="'+(m===mode)+'" aria-label="'+(i?'列表视图':'网格视图')+'" data-action="mode" data-value="'+m+'">'+icon(m)+'</button>').join('')+'</div></div></div>'+
@@ -79,68 +82,85 @@ function shelf(){
 function mark(p) {
   return '<button class="icon-btn mark" data-action="save" data-value="'+p.id+'" aria-pressed="'+saved.has(p.id)+'" aria-label="'+(saved.has(p.id)?'取消收藏':'收藏')+' '+esc(p.title)+'">'+icon('save')+'</button>';
 }
-function noteRow(p,details=true,compact=false){
-  const cls=p.readable?'readable':'catalog';
-  const tag=p.readable?'a':'div';
-  const more=p.readable?(' href="#/note/'+p.id+'"'):'';
-  const status=p.readable?(p.partial?'部分内容':'可阅读'):'仅目录';
-  return '<div data-page="'+p.id+'" class="row '+cls+'"><'+tag+' class="row-main"'+more+'><span class="row-label">'+
-      icon(p.readable?'file':'pen')+'<span class="row-titles"><strong>'+esc(p.title)+'</strong>'+
-      (details?'<small>'+esc(p.book.title)+' · '+esc(p.section.name)+'</small>':'')+
-      '</span></span><span class="meta"><span class="state">'+status+'</span><time>'+p.date+'</time></span></'+tag+'>'+
-      (compact&&!p.readable?'<a class="icon-btn" aria-label="查看所在笔记本" href="#/locate/'+p.id+'">'+icon('right')+'</a>':mark(p))+'</div>';
+function noteRow(p,details=true){
+  return '<div data-page="'+p.id+'" class="row"><a class="row-main" href="#/note/'+p.id+'"><span class="row-label">'+
+    icon('file')+'<span class="row-titles"><strong>'+esc(p.title)+'</strong>'+
+    (details?'<small>'+esc(p.book.title)+' · '+esc(p.section.name)+'</small>':'')+
+    '</span></span><span class="meta"><span class="state">'+p.count+' 页</span><time>'+p.date+'</time></span></a>'+mark(p)+'</div>';
 }
 function empty(title,desc){
   return '<div class="empty"><h2>'+esc(title)+'</h2><p>'+esc(desc)+'</p></div>';
 }
-function availability(rows,filter,action){
-  const len=rows.filter(p=>p.readable).length;
-  return filters(action,[['all','全部 '+rows.length],['ready','有正文 '+len],['catalog','仅目录 '+(rows.length-len)]],filter);
-}
-const visible = (p,filter)=>filter==='all'||(filter==='ready'?p.readable:!p.readable);
-const hint = '<p class="hint">标为“仅目录”的页面暂未收录原稿。</p>';
 function bookView(b) {
-  if(currentView!=='book/'+b.id){pickedSection='';shelfFilter='all'}
+  if(currentView!=='book/'+b.id)pickedSection='';
   currentView='book/'+b.id; activeNav('home',b.title);
-  const scoped=b.pages.filter(p=>!pickedSection||pickedSection===p.section.name);
-  const rows=scoped.filter(p=>visible(p,shelfFilter));
+  const rows=b.pages.filter(p=>!pickedSection||pickedSection===p.section.name);
+  const sidebar=b.sections.length===1?'':'<div class="sections"><button data-action="section" data-value="" aria-pressed="'+(!pickedSection)+'">全部分区 <span>'+b.pages.length+'</span></button>'+
+    b.sections.map(s=>'<button data-action="section" data-value="'+esc(s.name)+'" aria-pressed="'+(s.name===pickedSection)+'">'+esc(s.name)+'<span>'+s.pages.length+'</span></button>').join('')+'</div>';
   main.innerHTML='<div class="crumb"><a href="#/">'+icon('back')+' 笔记本</a></div><div class="detail-layout">'+
-    '<aside><div class="mini-cover">'+cover(b)+'</div><div class="sections"><button data-action="section" data-value="" aria-pressed="'+(!pickedSection)+'">全部分区 <span>'+b.pages.length+'</span></button>'+
-    b.sections.map(s=>'<button data-action="section" data-value="'+esc(s.name)+'" aria-pressed="'+(s.name===pickedSection)+'">'+esc(s.name)+'<span>'+s.pages.length+'</span></button>').join('')+'</div></aside>'+
-    '<div class="contents"><h1>'+esc(b.title)+'</h1><div class="controls">'+availability(scoped,shelfFilter,'book-filter')+'</div>'+
-    (rows.some(p=>!p.readable)?hint:'')+(rows.length?b.sections.map(s=>{
+    '<aside><div class="mini-cover">'+cover(b)+'</div>'+sidebar+'</aside>'+
+    '<div class="contents"><h1>'+esc(b.title)+'</h1><p class="hint">'+rows.length+' 篇笔记 · '+sheetCount(rows)+' 页手稿</p>'+
+    b.sections.map(s=>{
       const sectionRows=rows.filter(p=>p.section===s);
       return sectionRows.length?'<section><h2>'+esc(s.name)+'</h2>'+sectionRows.map(p=>noteRow(p,false)).join('')+'</section>':'';
-    }).join(''):empty('此处暂无笔记','可切换分区或查看全部目录。'))+'</div></div>';
+    }).join('')+'</div></div>';
 }
 function notesView(onlySaved=false) {
   const title=onlySaved?'收藏夹':'全部笔记';
   const nav=onlySaved?'saved':'notes';
-  if(currentView!==nav){noteFilter='all';focusBook=''}
+  if(currentView!==nav)focusBook='';
   currentView=nav;activeNav(nav,title);
   const base=pages.filter(p=>!onlySaved||saved.has(p.id));
-  const list=base.filter(p=>!focusBook||p.book.id===focusBook);
-  const rows=list.filter(p=>visible(p,noteFilter)).sort((a,b)=>Number(b.readable)-Number(a.readable)||b.date.localeCompare(a.date));
+  const rows=base.filter(p=>!focusBook||p.book.id===focusBook);
+  if(sortNotes==='date')rows.sort((a,b)=>b.date.localeCompare(a.date));
+  if(sortNotes==='pages')rows.sort((a,b)=>b.count-a.count);
   main.innerHTML='<div class="index"><h1>'+title+'</h1>'+(onlySaved?'<p class="hint">收藏仅保存在当前浏览器中。</p>':'')+
-    (base.length?'<div class="controls">'+availability(list,noteFilter,'note-filter')+selectBox('scope',[['','全部笔记本'],...notebooks.filter(b=>base.some(p=>p.book===b)).map(b=>[b.id,b.title])],focusBook,'按笔记本筛选')+'</div>':'')+
-    (rows.some(p=>!p.readable)?hint:'')+(rows.length?rows.map(p=>noteRow(p)).join(''):base.length?empty('未找到笔记','试试其他筛选条件。'):empty('还没有收藏','点击笔记旁的书签图标，即可收藏。'))+'</div>';
+    (base.length?'<div class="controls"><span>'+rows.length+' 篇 · '+sheetCount(rows)+' 页</span><div class="options">'+
+      selectBox('scope',[['','全部笔记本'],...notebooks.filter(b=>base.some(p=>p.book===b)).map(b=>[b.id,b.title])],focusBook,'按笔记本筛选')+
+      selectBox('sortNotes',[['date','最近更新'],['book','笔记本顺序'],['pages','页数最多']],sortNotes,'笔记排序')+'</div></div>':'')+
+    (rows.length?rows.map(p=>noteRow(p)).join(''):empty('还没有收藏','点击笔记旁的书签图标，即可收藏。'))+'</div>';
 }
 function reader(p){
   currentView='reader';currentNote=p;activeNav('notes',p.title);
-  const group=p.book.pages.filter(q=>q.readable);
+  const group=p.book.pages;
   const place=group.indexOf(p),prev=group[place-1],next=group[place+1];
-  const slides=p.sheets||p.images||[];
   main.innerHTML='<div class="reading"><div class="crumb"><a href="#/">笔记本</a>'+icon('right')+'<a href="#/book/'+p.book.id+'">'+esc(p.book.title)+'</a>'+icon('right')+esc(p.section.name)+'</div>'+
-    '<article><div class="page-title"><h1>'+esc(p.title)+'</h1>'+mark(p)+'</div><div class="meta">更新于 '+p.date+(p.partial?'　·　部分内容，手写或配图未全部收录':'')+'</div>'+
-    '<div class="prose">'+(p.sheets?'':(p.text||[]).map(t=>'<p>'+esc(t)+'</p>').join(''))+
-    slides.map((im,i)=>'<button data-action="enlarge" data-value="'+i+'" aria-label="放大图片 '+(i+1)+'"><img decoding="async" loading="lazy" src="'+im.src+'" alt="'+esc(im.alt)+'" width="'+im.w+'" height="'+im.h+'"></button>').join('')+'</div></article>'+
+    '<article><div class="page-title"><h1>'+esc(p.title)+'</h1>'+mark(p)+'</div>'+
+    '<div class="paper-tools"><span class="meta"><time>'+p.date+'</time> · '+p.count+' 页</span>'+
+    (p.count>1?selectBox('sheet',p.sheets.map((_,i)=>[String(i),'第 '+(i+1)+' 页']),'0','跳转到指定页'):'')+
+    '<button data-action="expand">'+icon('zoom')+'放大</button><button data-action="print">'+icon('print')+'打印</button></div>'+
+    '<div class="prose">'+p.sheets.map((im,i)=>'<button class="sheet" data-action="enlarge" data-value="'+i+'" aria-label="放大第 '+(i+1)+' 页"><img decoding="async" '+(i===0?'fetchpriority="high"':'loading="lazy"')+' src="'+im.src+'" alt="'+esc(im.alt)+'" width="'+im.w+'" height="'+im.h+'"></button>').join('')+'</div></article>'+
     '<div class="links">'+(prev?'<a href="#/note/'+prev.id+'">'+icon('left')+' '+esc(prev.title)+'</a>':'<span></span>')+'<a href="#/book/'+p.book.id+'">返回目录</a>'+(next?'<a href="#/note/'+next.id+'">'+esc(next.title)+' '+icon('right')+'</a>':'<span></span>')+'</div></div>';
+}
+function currentPage(){
+  const sheets=Array.from(document.querySelectorAll('.sheet'));
+  const first=sheets.findIndex(el=>el.getBoundingClientRect().bottom>Math.min(innerHeight*.35,270));
+  return first<0?Math.max(0,sheets.length-1):first;
+}
+function updatePage(){
+  const jump=$('[data-select="sheet"]');
+  if(!jump)return;
+  const n=currentPage();
+  if(jump.selectedIndex!==n){
+    jump.selectedIndex=n;
+    jump.parentNode.firstChild.textContent=jump.options[n].text;
+  }
+}
+window.addEventListener('scroll',updatePage,{passive:true});
+async function printPages(btn){
+  const imgs=Array.from(document.querySelectorAll('.sheet img'));
+  btn.disabled=true;
+  try{
+    await Promise.all(imgs.map(img=>{img.loading='eager';return img.decode()}));
+    if(btn.isConnected)window.print();
+  }catch{
+    if(btn.isConnected)btn.textContent='加载失败，请刷新';
+  }finally{btn.disabled=false}
 }
 function render(){
   const [,target,id]=location.hash.split('/');
   if(!target)return shelf();
   if(target==='read'){
-    currentView='notes';noteFilter='ready';focusBook='';
     history.replaceState(null,'','#/notes');
     return notesView();
   }
@@ -148,32 +168,24 @@ function render(){
   const b=notebooks.find(b=>b.id===id);
   const p=pages.find(p=>p.id===id);
   if(target==='book'&&b)return bookView(b);
-  if(target==='locate'&&p){
-    pickedSection='';shelfFilter='all';
-    bookView(p.book);
-    history.replaceState(null,'','#/book/'+p.book.id);
-    const match=main.querySelector('[data-page="'+p.id+'"]');
-    match.classList.add('match');
-    requestAnimationFrame(()=>match.scrollIntoView({block:'center'}));return;
-  }
-  if(target==='note'&&p?.readable)return reader(p);
-  if(target==='note'&&p)return bookView(p.book);
+  if(target==='locate'&&p)return bookView(p.book);
+  if(target==='note'&&p)return reader(p);
   currentView='error';activeNav('home','找不到页面');
   main.innerHTML=empty('找不到页面','这条链接可能已失效。')+'<a class="mini" href="#/">'+icon('back')+' 返回书架</a>';
 }
 function showResults(){
-  const q=$('#search').value.trim().toLowerCase();
+  const q=normalize($('#search').value).trim();
   const words=q.split(/\s+/);
-  const books=q?notebooks.filter(b=>words.every(w=>(b.title+' '+b.sub).toLowerCase().includes(w))):[];
-  const results=q?pages.filter(p=>words.every(w=>p.index.includes(w))).sort((a,b)=>Number(b.readable)-Number(a.readable)):available.slice(0,6);
+  const books=q?notebooks.filter(b=>words.every(w=>normalize(b.title+' '+b.sub).includes(w))):[];
+  const results=q?pages.filter(p=>words.every(w=>p.index.includes(w))).sort((a,b)=>Number(normalize(b.title).includes(q))-Number(normalize(a.title).includes(q))):[...pages].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,6);
   $('#results').innerHTML=books.map(b=>'<a class="mini" href="#/book/'+b.id+'"><i style="background:'+b.color+'"></i>'+esc(b.title)+'<small>笔记本</small>'+icon('right')+'</a>').join('')+
-    (results.length?'<h3>'+(q?'匹配 '+results.length+' 页':'可阅读的笔记')+'</h3>'+results.map(p=>noteRow(p,true,true)).join(''):books.length?'':empty('没有匹配的结果','试试更短的关键词。'));
+    (results.length?'<h3>'+(q?'匹配 '+results.length+' 篇':'最近更新')+'</h3>'+results.map(p=>noteRow(p)).join(''):books.length?'':empty('没有匹配的结果','试试更短的关键词。'));
 }
 function openSearch(){
   $('#search').value='';showResults();search.showModal();$('#search').focus();
 }
 function showImage(index){
-  const slides=currentNote.sheets||currentNote.images;
+  const slides=currentNote.sheets;
   const im=slides[index];
   if(!im)return;
   lightIndex=index;
@@ -198,13 +210,18 @@ document.addEventListener('click',e=>{
     case 'theme':theme=theme==='light'?'dark':'light';write('theme',theme);return setTheme();
     case 'category':category=value;break;
     case 'mode':mode=value;write('mode',mode);break;
-    case 'section':pickedSection=value;shelfFilter='all';break;
-    case 'book-filter':shelfFilter=value;break;
-    case 'note-filter':noteFilter=value;break;
+    case 'section':pickedSection=value;break;
+    case 'print':return printPages(btn);
+    case 'expand':return showImage(currentPage());
     case 'save':
       if(saved.has(value))saved.delete(value);else saved.add(value);
       write('saved',[...saved]);
       if(currentView==='saved'&&focusBook&&!pages.some(p=>saved.has(p.id)&&p.book.id===focusBook))focusBook='';
+      if(currentView==='reader'&&!search.open){
+        btn.setAttribute('aria-pressed',String(saved.has(value)));
+        btn.setAttribute('aria-label',(saved.has(value)?'取消收藏 ':'收藏 ')+currentNote.title);
+        return;
+      }
       if(search.open)showResults();
       break;
     case 'enlarge':return showImage(Number(value));
@@ -222,6 +239,11 @@ $('#search').addEventListener('keydown',e=>{
 });
 document.addEventListener('change',e=>{
   if(e.target.dataset.select==='order')order=e.target.value;
+  else if(e.target.dataset.select==='sheet'){
+    main.querySelectorAll('.sheet')[Number(e.target.value)]?.scrollIntoView({block:'start'});
+    return updatePage();
+  }
+  else if(e.target.dataset.select==='sortNotes')sortNotes=e.target.value;
   else if(e.target.dataset.select==='scope')focusBook=e.target.value;
   else return;
   render();
