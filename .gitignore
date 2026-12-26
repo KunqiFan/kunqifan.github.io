@@ -1,0 +1,8 @@
+.DS_Store
+*.pdf
+*.zip
+*.one
+*.onepkg
+*.ps1
+*.csv
+pages.json

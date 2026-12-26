@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>我的笔记本 · Kunqi’s Notes</title>
+  <link rel="icon" href="./logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./notebooks.js"></script>
+  <script defer src="./graphics.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <header class="site-head">
+    <div class="wrap head-inner">
+      <a class="brand" href="#/"><img src="./logo.svg" width="36" height="36" alt="">Kunqi’s Notes</a>
+      <nav aria-label="主导航">
+        <a href="#/" data-nav="home">笔记本</a>
+        <a href="#/notes" data-nav="notes">全部笔记</a>
+        <a href="#/saved" data-nav="saved">收藏夹</a>
+      </nav>
+      <div class="tools">
+        <button class="search-btn" data-action="search" aria-label="搜索笔记"><span data-icon="search"></span><span>搜索笔记…</span><kbd>/</kbd></button>
+        <button class="icon-btn" id="theme" data-action="theme" aria-label="切换深色模式"></button>
+      </div>
+    </div>
+  </header>
+  <main id="main" class="wrap" tabindex="-1"><noscript>请启用 JavaScript 浏览笔记本。</noscript></main>
+  <footer class="wrap"><span>Kunqi’s Notes</span><a href="https://github.com/KunqiFan" rel="noopener noreferrer" target="_blank"><span data-icon="github"></span>GitHub</a></footer>
+  <dialog id="search-dialog" aria-labelledby="search-label">
+    <div class="input-wrap">
+      <label for="search" id="search-label"><span data-icon="search"></span><span class="sr">搜索笔记本、分区或正文</span></label>
+      <input type="search" id="search" placeholder="搜索笔记本、分区或正文…" autocomplete="off" enterkeyhint="search">
+      <button class="icon-btn" data-action="close" aria-label="关闭搜索"><span data-icon="close"></span></button>
+    </div>
+    <div id="results" aria-live="polite"></div>
+  </dialog>
+  <dialog id="viewer" aria-label="查看笔记原图">
+    <div class="light-tools"><span id="counter"></span>
+      <button class="icon-btn" data-action="prev" aria-label="上一张"><span data-icon="left"></span></button>
+      <button class="icon-btn" data-action="next" aria-label="下一张"><span data-icon="right"></span></button>
+      <button class="icon-btn" data-action="zoom" aria-label="切换原始大小"><span data-icon="zoom"></span></button>
+      <button class="icon-btn" data-action="close" aria-label="关闭原图"><span data-icon="close"></span></button>
+    </div>
+    <div class="image-scroll"><img id="large" alt="笔记原图"></div>
+  </dialog>
+</body>
+</html>
