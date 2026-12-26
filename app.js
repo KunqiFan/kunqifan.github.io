@@ -33,7 +33,7 @@ const pages = notebooks.flatMap(book=>{
   book.pages = book.sections.flatMap(section=>section.pages.map(p=>{
     const index=normalize([book.title,book.sub,section.name,p.id,p.title,p.keywords].join(' '));
     const sheets=Array.from({length:p.count},(_,i)=>({
-      src:'./sheets/'+p.id+'-'+(i+1)+'.webp', alt:p.title+'，第 '+(i+1)+' 页，共 '+p.count+' 页', w:p.w, h:p.h
+      src:'./sheets/'+p.id+'-'+(i+1)+'.webp?v=ink2', alt:p.title+'，第 '+(i+1)+' 页，共 '+p.count+' 页', w:p.w, h:p.h
     }));
     return {...p,book,section,sheets,index};
   }));
@@ -53,7 +53,7 @@ function activeNav(target,title){
     if(link.dataset.nav===target) link.setAttribute('aria-current','page');
     else link.removeAttribute('aria-current');
   }
-  document.title=title+' · Kunqi’s Notes';
+  document.title=title+" · Mufeng's Notes";
 }
 function cover(b){
   return '<span class="cover" style="--cloth:'+b.color+';--ribbon:'+b.ribbon+'"><span class="face"><span class="book-title">'+esc(b.title)+'</span><span class="book-sub">'+esc(b.sub)+'</span>'+art.cover(b.id)+'</span><span class="ribbon"></span></span>';
